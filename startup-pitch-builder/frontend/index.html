@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Startup Pitch Builder</title>
+<style>
+  :root { --bg: #0b0b0f; --card: #16161d; --accent: #7c3aed; --text: #f5f5f7; --muted: #9a9aa5; }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; padding: 40px 20px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 28px; margin-bottom: 4px; }
+  p.sub { color: var(--muted); margin-top: 0; }
+  textarea, input[type=file] { width: 100%; background: #0f0f14; color: var(--text); border: 1px solid #2a2a33; border-radius: 8px; padding: 12px; font-size: 14px; margin-top: 12px; }
+  textarea { min-height: 120px; resize: vertical; }
+  button { background: var(--accent); color: white; border: none; padding: 12px 20px; border-radius: 999px; font-weight: 600; cursor: pointer; margin-top: 16px; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .slide { background: var(--card); border: 1px solid #26262f; border-radius: 10px; padding: 16px 20px; margin-top: 14px; }
+  .slide h3 { margin: 0 0 8px; color: var(--accent); }
+  .slide p { white-space: pre-line; color: #d8d8de; margin: 0; }
+  .status { color: var(--muted); margin-top: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Startup Pitch Builder</h1>
+  <p class="sub">Turn a raw business idea into a 10-slide investor pitch outline.</p>
+
+  <textarea id="description" placeholder="Describe your business idea..."></textarea>
+  <input type="file" id="referenceDecks" multiple accept="application/pdf" />
+  <br />
+  <button id="generateBtn" onclick="generateDeck()">Generate Pitch Deck</button>
+  <div class="status" id="status"></div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const API_BASE = window.location.origin;
+
+async function generateDeck() {
+  const description = document.getElementById('description').value.trim();
+  const filesInput = document.getElementById('referenceDecks');
+  const statusEl = document.getElementById('status');
+  const resultsEl = document.getElementById('results');
+  const btn = document.getElementById('generateBtn');
+
+  if (description.length < 10) {
+    statusEl.textContent = 'Please write a longer business description.';
+    return;
+  }
+
+  btn.disabled = true;
+  statusEl.textContent = 'Generating your pitch deck...';
+  resultsEl.innerHTML = '';
+
+  const formData = new FormData();
+  formData.append('business_description', description);
+  for (const file of filesInput.files) {
+    formData.append('reference_decks', file);
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/generate-deck`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const data = await res.json();
+
+    statusEl.textContent = `Done — session ${data.session_id}`;
+    resultsEl.innerHTML = data.slides
+      .map(s => `<div class="slide"><h3>${s.index + 1}. ${s.title}</h3><p>${s.content}</p></div>`)
+      .join('');
+  } catch (err) {
+    statusEl.textContent = `Error: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
